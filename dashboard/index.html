@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>safe-deploy — Blue-Green Deployment Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:       #090e1a;
+  --surface:  #0d1426;
+  --card:     #111827;
+  --border:   #1e2d45;
+  --blue:     #38bdf8;
+  --blue-dim: #0c2d48;
+  --green:    #4ade80;
+  --green-dim:#0d2e1a;
+  --yellow:   #fbbf24;
+  --gray:     #4b5a70;
+  --text:     #e2e8f0;
+  --muted:    #64748b;
+  --mono:     'JetBrains Mono', monospace;
+  --sans:     'Syne', sans-serif;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* grid bg */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 40px 40px;
+  opacity:.35;
+  pointer-events:none;
+}
+
+/* ── Header ──────────────────────────────── */
+header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding: 24px 48px;
+  border-bottom: 1px solid var(--border);
+  position: sticky; top:0; z-index:100;
+  background: rgba(9,14,26,.85);
+  backdrop-filter: blur(12px);
+}
+
+.logo { display:flex; align-items:center; gap:12px; }
+.logo-icon {
+  width:36px; height:36px; border-radius:8px;
+  background: linear-gradient(135deg, var(--blue), var(--green));
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px;
+}
+.logo-text { font-size:1.2rem; font-weight:800; letter-spacing:-0.5px; }
+.logo-sub  { font-size:.7rem; color:var(--muted); font-family:var(--mono); margin-top:2px; }
+
+.live-badge {
+  display:flex; align-items:center; gap:8px;
+  background: rgba(74,222,128,.08);
+  border: 1px solid rgba(74,222,128,.25);
+  border-radius:999px; padding:6px 16px;
+  font-family:var(--mono); font-size:.75rem; color:var(--green);
+}
+.live-dot {
+  width:7px; height:7px; border-radius:50%; background:var(--green);
+  animation: pulse 1.5s infinite;
+}
+
+/* ── Layout ──────────────────────────────── */
+main { max-width:1200px; margin:0 auto; padding:48px 32px; }
+
+.section-label {
+  font-family:var(--mono); font-size:.7rem; color:var(--muted);
+  letter-spacing:3px; text-transform:uppercase; margin-bottom:16px;
+}
+
+/* ── Hero ────────────────────────────────── */
+.hero { text-align:center; margin-bottom:64px; }
+.hero h1 {
+  font-size:clamp(2rem,5vw,3.5rem); font-weight:800;
+  letter-spacing:-2px; line-height:1.1;
+  background: linear-gradient(135deg, var(--blue) 0%, #a78bfa 50%, var(--green) 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  margin-bottom:16px;
+}
+.hero p { font-size:1.1rem; color:var(--muted); max-width:600px; margin:0 auto 32px; line-height:1.7; }
+
+/* ── Concept Cards ───────────────────────── */
+.concept-grid {
+  display:grid; grid-template-columns:repeat(3,1fr); gap:20px;
+  margin-bottom:64px;
+}
+
+.concept-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius:16px; padding:28px;
+  position:relative; overflow:hidden;
+  transition: transform .2s, border-color .2s;
+}
+.concept-card:hover { transform:translateY(-3px); border-color:var(--blue); }
+.concept-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background: linear-gradient(90deg, var(--blue), transparent);
+}
+.concept-card.green-card::before { background: linear-gradient(90deg, var(--green), transparent); }
+.concept-card.yellow-card::before { background: linear-gradient(90deg, var(--yellow), transparent); }
+
+.card-icon { font-size:2rem; margin-bottom:12px; }
+.card-title { font-size:1rem; font-weight:700; margin-bottom:8px; }
+.card-desc { font-size:.85rem; color:var(--muted); line-height:1.6; }
+
+/* ── Architecture Diagram ────────────────── */
+.arch-section { margin-bottom:64px; }
+
+.arch-diagram {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius:20px; padding:48px 40px;
+  position:relative;
+}
+
+.arch-row { display:flex; align-items:center; justify-content:center; gap:0; flex-wrap:wrap; }
+
+.arch-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius:12px; padding:20px 28px;
+  text-align:center; min-width:160px;
+  position:relative;
+}
+.arch-box.user-box  { border-color:var(--muted); }
+.arch-box.k8s-box   { border-color:#7c3aed; background:rgba(124,58,237,.08); min-width:500px; }
+.arch-box.blue-box  { border-color:var(--blue); background:var(--blue-dim); }
+.arch-box.green-box { border-color:var(--green); background:var(--green-dim); }
+
+.arch-label { font-family:var(--mono); font-size:.65rem; color:var(--muted); text-transform:uppercase; letter-spacing:2px; margin-bottom:6px; }
+.arch-name  { font-weight:700; font-size:.95rem; }
+.arch-sub   { font-size:.75rem; color:var(--muted); margin-top:4px; font-family:var(--mono); }
+
+.arrow {
+  display:flex; align-items:center; padding:0 8px;
+  color:var(--muted); font-size:1.5rem; flex-shrink:0;
+}
+
+.k8s-wrapper {
+  border: 2px dashed rgba(124,58,237,.4);
+  border-radius:16px; padding:24px 32px;
+  margin: 24px 0;
+  position:relative;
+}
+.k8s-label {
+  position:absolute; top:-12px; left:20px;
+  background:var(--card); padding:2px 12px;
+  font-family:var(--mono); font-size:.65rem; color:#7c3aed;
+  letter-spacing:2px; text-transform:uppercase; border-radius:4px;
+}
+
+.service-box {
+  background:rgba(124,58,237,.1);
+  border:1px solid rgba(124,58,237,.4);
+  border-radius:12px; padding:16px 32px;
+  text-align:center; margin-bottom:20px; width:100%;
+}
+.service-selector {
+  font-family:var(--mono); font-size:.8rem;
+  background: rgba(251,191,36,.1);
+  border:1px solid rgba(251,191,36,.3);
+  color:var(--yellow); padding:4px 14px; border-radius:6px;
+  margin-top:8px; display:inline-block;
+}
+
+.pods-row { display:flex; gap:20px; justify-content:center; }
+.pod-group {
+  flex:1; border-radius:10px; padding:16px 20px;
+  text-align:center;
+}
+.pod-group.blue-group  { background:var(--blue-dim); border:1px solid rgba(56,189,248,.3); }
+.pod-group.green-group { background:var(--green-dim); border:1px solid rgba(74,222,128,.3); }
+
+.pod-chips { display:flex; gap:8px; justify-content:center; margin-top:10px; }
+.pod-chip {
+  font-family:var(--mono); font-size:.65rem;
+  padding:4px 10px; border-radius:6px;
+  display:flex; align-items:center; gap:5px;
+}
+.pod-chip.blue  { background:rgba(56,189,248,.15); color:var(--blue); border:1px solid rgba(56,189,248,.3); }
+.pod-chip.green { background:rgba(74,222,128,.15); color:var(--green); border:1px solid rgba(74,222,128,.3); }
+.pod-chip .dot  { width:5px;height:5px;border-radius:50%;background:currentColor; animation:pulse 1.5s infinite; }
+
+/* ── Timeline / Workflow ─────────────────── */
+.timeline-section { margin-bottom:64px; }
+
+.timeline {
+  display:flex; flex-direction:column; gap:0;
+  position:relative;
+}
+.timeline::before {
+  content:''; position:absolute; left:24px; top:0; bottom:0; width:2px;
+  background:linear-gradient(to bottom, var(--blue), var(--green));
+}
+
+.tl-item {
+  display:flex; gap:24px; padding-bottom:32px;
+  position:relative;
+}
+.tl-num {
+  width:48px; height:48px; border-radius:50%; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-family:var(--mono); font-weight:700; font-size:.85rem;
+  z-index:1; position:relative;
+}
+.tl-num.blue-num  { background:var(--blue-dim); border:2px solid var(--blue); color:var(--blue); }
+.tl-num.green-num { background:var(--green-dim); border:2px solid var(--green); color:var(--green); }
+.tl-num.yellow-num{ background:rgba(251,191,36,.1); border:2px solid var(--yellow); color:var(--yellow); }
+
+.tl-content { padding-top:10px; flex:1; }
+.tl-title { font-weight:700; font-size:1rem; margin-bottom:6px; }
+.tl-desc  { color:var(--muted); font-size:.88rem; line-height:1.6; }
+.tl-cmd {
+  display:inline-block; margin-top:10px;
+  font-family:var(--mono); font-size:.8rem;
+  background:rgba(56,189,248,.08); border:1px solid rgba(56,189,248,.2);
+  color:var(--blue); padding:6px 14px; border-radius:8px;
+}
+
+/* ── Switch Explainer ────────────────────── */
+.switch-section { margin-bottom:64px; }
+
+.switch-card {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:20px; overflow:hidden;
+}
+.switch-header {
+  background:rgba(251,191,36,.05); border-bottom:1px solid var(--border);
+  padding:24px 32px;
+  display:flex; align-items:center; gap:12px;
+}
+.switch-body { padding:32px; }
+
+.before-after {
+  display:grid; grid-template-columns:1fr 48px 1fr; gap:0;
+  align-items:center;
+}
+.ba-box {
+  border-radius:12px; padding:20px;
+}
+.ba-box.before { background:rgba(56,189,248,.06); border:1px solid rgba(56,189,248,.2); }
+.ba-box.after  { background:rgba(74,222,128,.06); border:1px solid rgba(74,222,128,.2); }
+.ba-label { font-family:var(--mono); font-size:.65rem; text-transform:uppercase; letter-spacing:2px; color:var(--muted); margin-bottom:12px; }
+.ba-code  { font-family:var(--mono); font-size:.85rem; }
+
+.arrow-mid {
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  color:var(--yellow); font-size:.6rem; font-family:var(--mono);
+}
+
+.patch-cmd {
+  margin-top:24px;
+  background:#0a0f1a; border:1px solid var(--border);
+  border-radius:12px; padding:20px 24px;
+  font-family:var(--mono); font-size:.82rem; line-height:1.8;
+  overflow-x:auto;
+}
+.cmd-comment { color:var(--muted); }
+.cmd-k { color:#7c3aed; }
+.cmd-v { color:var(--green); }
+.cmd-s { color:var(--blue); }
+.cmd-o { color:var(--yellow); }
+
+/* ── Commands Reference ──────────────────── */
+.commands-section { margin-bottom:64px; }
+.commands-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:16px; }
+
+.cmd-card {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:14px; padding:22px 24px;
+  transition:border-color .2s;
+}
+.cmd-card:hover { border-color:var(--blue); }
+.cmd-line {
+  font-family:var(--mono); font-size:.85rem;
+  color:var(--blue); margin-bottom:8px; display:flex; align-items:center; gap:8px;
+}
+.cmd-line span { color:var(--muted); }
+.cmd-what { font-size:.83rem; color:var(--muted); line-height:1.5; }
+.cmd-tag {
+  display:inline-block; margin-top:8px;
+  font-family:var(--mono); font-size:.65rem; padding:2px 10px; border-radius:4px;
+}
+.cmd-tag.kubectl { background:rgba(124,58,237,.12); color:#7c3aed; border:1px solid rgba(124,58,237,.3); }
+.cmd-tag.docker  { background:rgba(56,189,248,.08); color:var(--blue); border:1px solid rgba(56,189,248,.25); }
+
+/* ── Why Blue-Green ──────────────────────── */
+.compare-section { margin-bottom:64px; }
+.compare-grid { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+
+.compare-card {
+  border-radius:16px; padding:28px;
+}
+.compare-card.bad  { background:rgba(239,68,68,.05); border:1px solid rgba(239,68,68,.2); }
+.compare-card.good { background:rgba(74,222,128,.05); border:1px solid rgba(74,222,128,.2); }
+.compare-title { font-weight:700; font-size:1rem; margin-bottom:16px; }
+.compare-title.bad-title  { color:#f87171; }
+.compare-title.good-title { color:var(--green); }
+.compare-item { display:flex; gap:10px; margin-bottom:10px; font-size:.875rem; color:var(--muted); }
+.compare-item .ci { flex-shrink:0; }
+
+/* ── Tech Stack ──────────────────────────── */
+.stack-section { margin-bottom:48px; }
+.stack-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+.stack-card {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:14px; padding:22px 20px; text-align:center;
+}
+.stack-icon { font-size:2rem; margin-bottom:10px; }
+.stack-name { font-weight:700; font-size:.9rem; margin-bottom:4px; }
+.stack-role { font-size:.75rem; color:var(--muted); }
+
+/* ── Animations ──────────────────────────── */
+@keyframes pulse {
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:.5;transform:scale(1.5)}
+}
+@keyframes fadeUp {
+  from{opacity:0;transform:translateY(20px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.fade-in { animation:fadeUp .5s ease both; }
+.d1{animation-delay:.1s} .d2{animation-delay:.2s} .d3{animation-delay:.3s}
+.d4{animation-delay:.4s} .d5{animation-delay:.5s}
+
+/* ── Responsive ──────────────────────────── */
+@media(max-width:768px){
+  header{padding:16px 20px}
+  main{padding:32px 16px}
+  .concept-grid{grid-template-columns:1fr}
+  .commands-grid{grid-template-columns:1fr}
+  .compare-grid{grid-template-columns:1fr}
+  .stack-grid{grid-template-columns:repeat(2,1fr)}
+  .before-after{grid-template-columns:1fr; gap:12px}
+  .arrow-mid{display:none}
+  .pods-row{flex-direction:column}
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🚀</div>
+    <div>
+      <div class="logo-text">safe-deploy</div>
+      <div class="logo-sub">Docker + Kubernetes · Blue-Green CLI</div>
+    </div>
+  </div>
+  <div class="live-badge">
+    <div class="live-dot"></div>
+    Blue-Green Deployment Demo
+  </div>
+</header>
+
+<main>
+
+  <!-- Hero -->
+  <section class="hero fade-in">
+    <h1>Zero-Downtime Deployments<br/>with Blue-Green Strategy</h1>
+    <p>Deploy new versions while your current app keeps running, serving real users — uninterrupted. Test the new version, then switch traffic instantly with a single command.</p>
+  </section>
+
+  <!-- Core Concept Cards -->
+  <div class="section-label">Core Concept</div>
+  <div class="concept-grid">
+    <div class="concept-card fade-in d1">
+      <div class="card-icon">🔵</div>
+      <div class="card-title">Blue — Current Live Version</div>
+      <div class="card-desc">The stable production version (v1.0.0) that's already deployed and receiving all real user traffic. Never touched during a new deployment.</div>
+    </div>
+    <div class="concept-card green-card fade-in d2">
+      <div class="card-icon">🟢</div>
+      <div class="card-title">Green — New Version</div>
+      <div class="card-desc">The newly built version (v2.0.0) running in parallel. Developers test it directly while real users never see it — until you're ready to switch.</div>
+    </div>
+    <div class="concept-card yellow-card fade-in d3">
+      <div class="card-icon">⚡</div>
+      <div class="card-title">The Switch — Instant &amp; Safe</div>
+      <div class="card-desc">One Kubernetes Service selector change moves ALL traffic from Blue to Green in under a second. If anything breaks, rollback is equally instant.</div>
+    </div>
+  </div>
+
+  <!-- Architecture Diagram -->
+  <div class="section-label">Architecture</div>
+  <div class="arch-section fade-in">
+    <div class="arch-diagram">
+
+      <!-- User -->
+      <div class="arch-row" style="margin-bottom:16px">
+        <div class="arch-box user-box">
+          <div class="arch-label">End Users</div>
+          <div class="arch-name">👤 Real Traffic</div>
+          <div class="arch-sub">http://localhost:30080</div>
+        </div>
+      </div>
+
+      <div class="arch-row" style="margin-bottom:4px">
+        <div class="arrow">↓</div>
+      </div>
+
+      <!-- K8s Cluster -->
+      <div class="k8s-wrapper">
+        <div class="k8s-label">☸️ Kubernetes Cluster (Minikube)</div>
+
+        <!-- Service -->
+        <div class="service-box">
+          <div class="arch-label">Kubernetes Service</div>
+          <div class="arch-name" style="font-size:1rem">myapp-service · NodePort 30080</div>
+          <div class="service-selector" id="selectorDisplay">selector: env=blue ← The Traffic Switch</div>
+        </div>
+
+        <!-- Down arrows -->
+        <div style="display:flex;justify-content:center;gap:120px;margin-bottom:12px;color:var(--muted);font-size:1.2rem">
+          <span style="color:var(--blue)">↙ Active</span>
+          <span style="color:var(--green)">↘ Standby</span>
+        </div>
+
+        <!-- Pods -->
+        <div class="pods-row">
+          <div class="pod-group blue-group">
+            <div class="arch-label" style="color:var(--blue)">🔵 Blue Deployment</div>
+            <div style="font-weight:700;font-size:.9rem">myapp-blue · v1.0.0</div>
+            <div style="font-size:.75rem;color:var(--muted);margin:4px 0">label: env=blue · replicas: 2</div>
+            <div class="pod-chips">
+              <div class="pod-chip blue"><div class="dot"></div>Pod-1</div>
+              <div class="pod-chip blue"><div class="dot"></div>Pod-2</div>
+            </div>
+          </div>
+          <div class="pod-group green-group">
+            <div class="arch-label" style="color:var(--green)">🟢 Green Deployment</div>
+            <div style="font-weight:700;font-size:.9rem">myapp-green · v2.0.0</div>
+            <div style="font-size:.75rem;color:var(--muted);margin:4px 0">label: env=green · replicas: 2</div>
+            <div class="pod-chips">
+              <div class="pod-chip green"><div class="dot"></div>Pod-3</div>
+              <div class="pod-chip green"><div class="dot"></div>Pod-4</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Docker -->
+      <div class="arch-row" style="margin-top:16px">
+        <div style="color:var(--muted);font-size:.75rem;font-family:var(--mono);text-align:center">
+          ↑ Docker builds images · Minikube loads them · Kubernetes runs them
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- How the Switch Works -->
+  <div class="section-label">How the Switch Works</div>
+  <div class="switch-section fade-in">
+    <div class="switch-card">
+      <div class="switch-header">
+        <span style="font-size:1.3rem">⚡</span>
+        <div>
+          <div style="font-weight:700">The Kubernetes Service Selector — The Entire Switch</div>
+          <div style="font-size:.82rem;color:var(--muted);margin-top:2px">One label change. Zero downtime. Instant rollback.</div>
+        </div>
+      </div>
+      <div class="switch-body">
+
+        <div class="before-after">
+          <div class="ba-box before">
+            <div class="ba-label">Before — Blue Active</div>
+            <div class="ba-code">
+              <span style="color:var(--muted)">selector:</span><br/>
+              &nbsp;&nbsp;<span style="color:var(--muted)">app:</span> <span style="color:var(--green)">myapp</span><br/>
+              &nbsp;&nbsp;<span style="color:var(--muted)">env:</span>  <span style="color:var(--blue)">blue</span>
+            </div>
+          </div>
+          <div class="arrow-mid">
+            <span style="font-size:1.5rem">→</span>
+            <span>switch</span>
+          </div>
+          <div class="ba-box after">
+            <div class="ba-label">After — Green Active</div>
+            <div class="ba-code">
+              <span style="color:var(--muted)">selector:</span><br/>
+              &nbsp;&nbsp;<span style="color:var(--muted)">app:</span> <span style="color:var(--green)">myapp</span><br/>
+              &nbsp;&nbsp;<span style="color:var(--muted)">env:</span>  <span style="color:var(--green)">green</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="patch-cmd">
+<span class="cmd-comment"># The entire traffic switch is ONE kubectl command:</span><br/>
+<span class="cmd-s">kubectl patch service</span> myapp-service <span class="cmd-k">-n</span> safe-deploy \<br/>
+&nbsp;&nbsp;<span class="cmd-k">-p</span> <span class="cmd-v">'{"spec":{"selector":{"env":"green"}}}'</span><br/>
+<br/>
+<span class="cmd-comment"># Or just use the CLI:</span><br/>
+<span class="cmd-o">safe-deploy deploy green</span>
+        </div>
+
+        <div style="margin-top:20px;display:flex;gap:16px;flex-wrap:wrap">
+          <div style="flex:1;min-width:200px;background:rgba(74,222,128,.06);border:1px solid rgba(74,222,128,.2);border-radius:10px;padding:14px 18px">
+            <div style="font-weight:700;color:var(--green);margin-bottom:6px">✔ What happens</div>
+            <div style="font-size:.82rem;color:var(--muted);line-height:1.6">Kubernetes instantly stops routing traffic to Blue pods and starts routing to Green pods. No restarts. No interruptions. Active connections finish normally.</div>
+          </div>
+          <div style="flex:1;min-width:200px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.2);border-radius:10px;padding:14px 18px">
+            <div style="font-weight:700;color:var(--blue);margin-bottom:6px">↩ Rollback</div>
+            <div style="font-size:.82rem;color:var(--muted);line-height:1.6">Same command in reverse. Blue pods never stopped — they're still running, ready to receive traffic again immediately. Rollback time: ~1 second.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Workflow Timeline -->
+  <div class="section-label">Step-by-Step Workflow</div>
+  <div class="timeline-section fade-in">
+    <div class="timeline">
+
+      <div class="tl-item">
+        <div class="tl-num blue-num">01</div>
+        <div class="tl-content">
+          <div class="tl-title">Build Docker Images</div>
+          <div class="tl-desc">Docker builds container images for both versions. Blue (v1.0.0) is the current stable app. Green (v2.0.0) is the new version with your changes.</div>
+          <div class="tl-cmd">docker build -t myapp-blue:latest ./apps/blue</div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-num blue-num">02</div>
+        <div class="tl-content">
+          <div class="tl-title">Load Images into Kubernetes (Minikube)</div>
+          <div class="tl-desc">Minikube needs the Docker images inside the cluster. We load them directly so Kubernetes can run them as pods.</div>
+          <div class="tl-cmd">minikube image load myapp-green:latest</div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-num blue-num">03</div>
+        <div class="tl-content">
+          <div class="tl-title">Deploy Both to Kubernetes</div>
+          <div class="tl-desc">Kubernetes runs 2 Blue pods AND 2 Green pods simultaneously. All 4 pods are healthy and running at the same time. The Service routes traffic only to Blue.</div>
+          <div class="tl-cmd">kubectl apply -f k8s/</div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-num yellow-num">04</div>
+        <div class="tl-content">
+          <div class="tl-title">Test Green While Blue Serves Real Traffic</div>
+          <div class="tl-desc">Real users hit port 30080 → Blue (v1.0.0). Developers test Green directly. Both environments are completely independent. No interference whatsoever.</div>
+          <div class="tl-cmd">safe-deploy status</div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-num green-num">05</div>
+        <div class="tl-content">
+          <div class="tl-title">Switch Traffic to Green (Go Live)</div>
+          <div class="tl-desc">Satisfied with testing? One command patches the Kubernetes Service selector. All traffic instantly flows to Green. Blue stays running — untouched.</div>
+          <div class="tl-cmd">safe-deploy deploy green</div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-num yellow-num">06</div>
+        <div class="tl-content">
+          <div class="tl-title">Rollback if Needed (Optional)</div>
+          <div class="tl-desc">Bug found in production? Rollback reverts the selector back to Blue in under 2 seconds. No re-deploying. No rebuilding. Blue was always running.</div>
+          <div class="tl-cmd">safe-deploy rollback</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- CLI Commands -->
+  <div class="section-label">CLI Commands</div>
+  <div class="commands-section fade-in">
+    <div class="commands-grid">
+
+      <div class="cmd-card">
+        <div class="cmd-line">safe-deploy <span>init</span></div>
+        <div class="cmd-what">Builds Docker images, loads into Minikube, applies all Kubernetes manifests. One command to set everything up.</div>
+        <span class="cmd-tag docker">docker build</span>
+        <span class="cmd-tag kubectl">kubectl apply</span>
+      </div>
+
+      <div class="cmd-card">
+        <div class="cmd-line">safe-deploy <span>status</span></div>
+        <div class="cmd-what">Shows live pod status, Kubernetes Service selector, which environment is active, and the app URL.</div>
+        <span class="cmd-tag kubectl">kubectl get pods</span>
+      </div>
+
+      <div class="cmd-card">
+        <div class="cmd-line">safe-deploy <span>deploy green</span></div>
+        <div class="cmd-what">Patches the K8s Service selector to env=green. All traffic switches instantly. Saves state for rollback.</div>
+        <span class="cmd-tag kubectl">kubectl patch service</span>
+      </div>
+
+      <div class="cmd-card">
+        <div class="cmd-line">safe-deploy <span>rollback</span></div>
+        <div class="cmd-what">Reverts the Service selector to the previous environment. Takes under 2 seconds. Blue pods never stopped.</div>
+        <span class="cmd-tag kubectl">kubectl patch service</span>
+      </div>
+
+      <div class="cmd-card">
+        <div class="cmd-line">safe-deploy <span>pods</span></div>
+        <div class="cmd-what">Lists all 4 running pods (2 blue + 2 green) with status, readiness, restarts and age.</div>
+        <span class="cmd-tag kubectl">kubectl get pods</span>
+      </div>
+
+      <div class="cmd-card">
+        <div class="cmd-line">safe-deploy <span>history</span></div>
+        <div class="cmd-what">Shows a timestamped log of every deployment switch — from which environment to which.</div>
+        <span class="cmd-tag docker">state file</span>
+      </div>
+
+      <div class="cmd-card">
+        <div class="cmd-line">safe-deploy <span>logs blue</span></div>
+        <div class="cmd-what">Streams logs from the blue or green pods directly from Kubernetes.</div>
+        <span class="cmd-tag kubectl">kubectl logs</span>
+      </div>
+
+      <div class="cmd-card">
+        <div class="cmd-line">safe-deploy <span>teardown</span></div>
+        <div class="cmd-what">Deletes the entire safe-deploy namespace and all resources inside it. Clean slate.</div>
+        <span class="cmd-tag kubectl">kubectl delete ns</span>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Why Blue-Green -->
+  <div class="section-label">Why Blue-Green Deployment?</div>
+  <div class="compare-section fade-in">
+    <div class="compare-grid">
+      <div class="compare-card bad">
+        <div class="compare-title bad-title">❌ Traditional Deployment</div>
+        <div class="compare-item"><span class="ci">🔴</span> Stop old version → users see downtime</div>
+        <div class="compare-item"><span class="ci">🔴</span> Deploy new version → startup takes time</div>
+        <div class="compare-item"><span class="ci">🔴</span> Bug found → must re-deploy old version</div>
+        <div class="compare-item"><span class="ci">🔴</span> Can't test in production before going live</div>
+        <div class="compare-item"><span class="ci">🔴</span> Rollback takes minutes</div>
+        <div class="compare-item"><span class="ci">🔴</span> Users are affected every single deployment</div>
+      </div>
+      <div class="compare-card good">
+        <div class="compare-title good-title">✅ Blue-Green Deployment</div>
+        <div class="compare-item"><span class="ci">🟢</span> Old version keeps running — zero downtime</div>
+        <div class="compare-item"><span class="ci">🟢</span> New version already running — switch is instant</div>
+        <div class="compare-item"><span class="ci">🟢</span> Bug found → rollback in 2 seconds</div>
+        <div class="compare-item"><span class="ci">🟢</span> Test new version while old serves real traffic</div>
+        <div class="compare-item"><span class="ci">🟢</span> Rollback is just a selector change</div>
+        <div class="compare-item"><span class="ci">🟢</span> Users never notice deployments happening</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tech Stack -->
+  <div class="section-label">Tech Stack</div>
+  <div class="stack-section fade-in">
+    <div class="stack-grid">
+      <div class="stack-card">
+        <div class="stack-icon">🐳</div>
+        <div class="stack-name">Docker</div>
+        <div class="stack-role">Builds container images for Blue and Green apps</div>
+      </div>
+      <div class="stack-card">
+        <div class="stack-icon">☸️</div>
+        <div class="stack-name">Kubernetes</div>
+        <div class="stack-role">Runs pods, manages health, handles traffic routing</div>
+      </div>
+      <div class="stack-card">
+        <div class="stack-icon">🟨</div>
+        <div class="stack-name">Node.js</div>
+        <div class="stack-role">Powers both apps and the CLI tool</div>
+      </div>
+      <div class="stack-card">
+        <div class="stack-icon">⌨️</div>
+        <div class="stack-name">Commander.js</div>
+        <div class="stack-role">CLI framework — handles all safe-deploy commands</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// Animate selector badge alternating for demo effect
+const selector = document.getElementById('selectorDisplay');
+let isBlue = true;
+setInterval(() => {
+  selector.style.transition = 'opacity .3s';
+  selector.style.opacity = '0';
+  setTimeout(() => {
+    isBlue = !isBlue;
+    selector.textContent = isBlue
+      ? 'selector: env=blue ← The Traffic Switch'
+      : 'selector: env=green ← The Traffic Switch';
+    selector.style.background = isBlue ? 'rgba(251,191,36,.1)' : 'rgba(74,222,128,.1)';
+    selector.style.borderColor = isBlue ? 'rgba(251,191,36,.3)' : 'rgba(74,222,128,.3)';
+    selector.style.color = isBlue ? '#fbbf24' : '#4ade80';
+    selector.style.opacity = '1';
+  }, 300);
+}, 3000);
+</script>
+
+</body>
+</html>

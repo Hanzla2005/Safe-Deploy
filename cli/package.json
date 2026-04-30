@@ -1,0 +1,17 @@
+{
+  "name": "safe-deploy",
+  "version": "2.0.0",
+  "description": "Blue-Green Deployment CLI — Docker + Kubernetes",
+  "main": "src/index.js",
+  "bin": { "safe-deploy": "./src/index.js" },
+  "scripts": { "start": "node src/index.js" },
+  "dependencies": {
+    "chalk": "^4.1.2",
+    "commander": "^11.1.0",
+    "ora": "^5.4.1",
+    "boxen": "^5.1.2",
+    "figlet": "^1.7.0",
+    "cli-table3": "^0.6.3",
+    "axios": "^1.6.2"
+  }
+}

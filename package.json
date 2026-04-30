@@ -1,0 +1,11 @@
+{
+  "name": "safe-deploy",
+  "version": "2.0.0",
+  "description": "Blue-Green Deployment CLI — Docker + Kubernetes",
+  "scripts": {
+    "setup": "bash scripts/setup.sh",
+    "demo":  "bash scripts/demo.sh"
+  },
+  "keywords": ["blue-green", "deployment", "docker", "kubernetes", "cli", "devops"],
+  "license": "MIT"
+}

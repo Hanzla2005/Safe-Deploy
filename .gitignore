@@ -1,0 +1,4 @@
+node_modules/
+.deploy-state.json
+*.log
+.DS_Store

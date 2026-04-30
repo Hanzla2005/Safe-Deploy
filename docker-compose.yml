@@ -1,0 +1,34 @@
+# ─────────────────────────────────────────────────────────────
+# Docker Compose — Used ONLY to build images
+# Kubernetes runs the containers, not Docker Compose.
+#
+# Usage:
+#   docker-compose build         ← build both images
+#   docker-compose build blue-app ← build only blue
+# ─────────────────────────────────────────────────────────────
+version: "3.8"
+
+services:
+  # Blue app — Version 1.0.0
+  blue-app:
+    build:
+      context: ./apps/blue
+      dockerfile: Dockerfile
+    image: myapp-blue:latest      # This image name is used in k8s/blue-deployment.yaml
+    container_name: myapp-blue-local
+    ports:
+      - "3001:3001"               # For local testing before deploying to K8s
+    environment:
+      - PORT=3001
+
+  # Green app — Version 2.0.0
+  green-app:
+    build:
+      context: ./apps/green
+      dockerfile: Dockerfile
+    image: myapp-green:latest     # This image name is used in k8s/green-deployment.yaml
+    container_name: myapp-green-local
+    ports:
+      - "3002:3002"               # For local testing before deploying to K8s
+    environment:
+      - PORT=3002

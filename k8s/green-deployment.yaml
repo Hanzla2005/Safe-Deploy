@@ -1,0 +1,57 @@
+# ─────────────────────────────────────────────────────────────
+# Green Deployment — Version 2.0.0
+# This runs the NEW version being tested/staged.
+# Pods are labeled: env=green, version=v2
+# Switch traffic to Green by updating the Service selector.
+# ─────────────────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: myapp-green
+  namespace: safe-deploy
+  labels:
+    app: myapp
+    env: green
+    version: v2.0.0
+spec:
+  replicas: 2                        # 2 pods always running for Green
+  selector:
+    matchLabels:
+      app: myapp
+      env: green
+  template:
+    metadata:
+      labels:
+        app: myapp
+        env: green                   # ← This label is used by the Service selector
+        version: v2.0.0
+    spec:
+      containers:
+        - name: myapp-green
+          image: myapp-green:latest  # Built by Docker (docker build ./apps/green)
+          imagePullPolicy: Never     # Use local image (Minikube)
+          ports:
+            - containerPort: 3002
+          env:
+            - name: PORT
+              value: "3002"
+          # ── Health Checks ───────────────────────────────────
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3002
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3002
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "100m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"

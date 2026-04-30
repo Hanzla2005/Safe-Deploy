@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: safe-deploy
+  labels:
+    project: safe-deploy
+    description: "blue-green-deployment-demo"
